@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>肌タイプ スキンケア アドバイザー</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-rose-50 min-h-screen">
+  <div class="max-w-2xl mx-auto px-4 py-8">
+    <h1 class="text-2xl font-bold text-rose-800 mb-1">肌タイプ スキンケア アドバイザー</h1>
+    <p class="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded px-3 py-2 mb-6">
+      ⚠️ 本ツールは参考目的のみです。医療助言ではありません。肌トラブルは皮膚科医にご相談ください。
+    </p>
+
+    <!-- 診断フォーム -->
+    <div id="quiz-section">
+      <div class="bg-white rounded-xl shadow-sm p-6 mb-4">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-base font-bold text-gray-800">肌タイプ診断（全10問）</h2>
+          <span id="progress-text" class="text-sm text-gray-500">1 / 10</span>
+        </div>
+        <div class="w-full bg-gray-200 rounded-full h-2 mb-5">
+          <div id="progress-bar" class="bg-rose-400 h-2 rounded-full transition-all duration-300" style="width:10%"></div>
+        </div>
+        <div id="question-container"></div>
+      </div>
+      <div class="flex gap-3">
+        <button id="prev-btn" onclick="prevQ()"
+          class="flex-1 py-2 rounded-lg border border-gray-300 text-gray-600 font-semibold text-sm disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-rose-400"
+          aria-label="前の質問">← 前へ</button>
+        <button id="next-btn" onclick="nextQ()"
+          class="flex-1 py-2 rounded-lg bg-rose-500 text-white font-semibold text-sm disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-rose-400"
+          aria-label="次の質問">次へ →</button>
+        <button id="result-btn" onclick="showResult()" class="hidden flex-1 py-2 rounded-lg bg-rose-600 text-white font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-rose-400"
+          aria-label="結果を見る">結果を見る</button>
+      </div>
+    </div>
+
+    <!-- 結果セクション -->
+    <div id="result-section" class="hidden">
+      <div class="bg-white rounded-xl shadow-sm p-6 mb-4">
+        <div id="skin-type-badge" class="text-center mb-4"></div>
+        <h2 id="skin-type-name" class="text-xl font-bold text-center text-gray-800 mb-2"></h2>
+        <p id="skin-type-desc" class="text-sm text-gray-600 text-center mb-6"></p>
+
+        <!-- 季節別アドバイス -->
+        <div class="mb-5">
+          <h3 class="text-base font-bold text-gray-700 mb-2">季節別アドバイス</h3>
+          <div id="seasonal-advice" class="grid grid-cols-2 gap-2 text-sm"></div>
+        </div>
+
+        <!-- 成分注意リスト -->
+        <div class="mb-5">
+          <h3 class="text-base font-bold text-gray-700 mb-2">注意すべき成分</h3>
+          <div id="ingredient-warnings" class="text-sm text-gray-700 bg-yellow-50 rounded-lg p-3"></div>
+        </div>
+
+        <!-- ケアステップ -->
+        <div class="grid grid-cols-1 gap-4 mb-4">
+          <div>
+            <h3 class="text-base font-bold text-gray-700 mb-2">🌅 朝のケア</h3>
+            <ol id="morning-steps" class="list-decimal list-inside text-sm text-gray-700 space-y-1"></ol>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-gray-700 mb-2">🌙 夜のケア</h3>
+            <ol id="night-steps" class="list-decimal list-inside text-sm text-gray-700 space-y-1"></ol>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex gap-3">
+        <button onclick="retake()" class="flex-1 py-2 rounded-lg border border-rose-400 text-rose-600 font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-rose-400">
+          もう一度診断する
+        </button>
+      </div>
+      <p class="text-xs text-gray-400 text-center mt-3">医療助言ではありません。皮膚科医への受診を推奨します。</p>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'app-factory-skin-type-care-advisor-v1';
+
+    const QUESTIONS = [
+      {
+        q: '洗顔後（何もつけない状態）、肌の感触は？',
+        opts: ['つっぱり・乾燥を感じる', 'ほぼ変化なく快適', 'テカリや脂っぽさを感じる'],
+      },
+      {
+        q: '午後、Tゾーン（額・鼻・顎）のテカリは？',
+        opts: ['ほとんどテカらない', '少しテカる程度', 'かなりテカる・脂浮きする'],
+      },
+      {
+        q: '頬のうるおい感は？',
+        opts: ['乾燥している・粉ふきしやすい', 'ちょうどよい', 'べたつきを感じる'],
+      },
+      {
+        q: '新しいスキンケア製品を使ったとき、肌が反応しやすい？',
+        opts: ['よく赤み・かゆみが出る', 'たまに反応することがある', 'ほとんど反応しない'],
+      },
+      {
+        q: '毛穴の目立ち方は？',
+        opts: ['目立たない', 'Tゾーンだけ少し目立つ', '顔全体に目立つ'],
+      },
+      {
+        q: '乾燥した環境（冬・エアコン）での肌の状態は？',
+        opts: ['すぐに乾燥・ひきつれる', 'やや乾燥するが我慢できる', 'あまり乾燥を感じない'],
+      },
+      {
+        q: '化粧崩れのパターンは？',
+        opts: ['皮むけ・カサつきで崩れる', 'Tゾーンが崩れ、頬は乾燥', '全体的に浮いてテカる'],
+      },
+      {
+        q: 'スキンケアのべたつきに対して？',
+        opts: ['べたつきが物足りない', 'ちょうどよい', 'べたつきを感じると不快'],
+      },
+      {
+        q: '肌のトラブルで多いのは？',
+        opts: ['乾燥・ひきつれ・湿疹', 'かぶれ・赤み・アレルギー反応', 'ニキビ・黒ずみ・毛穴詰まり'],
+      },
+      {
+        q: '洗顔剤を使う頻度は？',
+        opts: ['朝は水洗いだけ・刺激を避ける', '朝夜ともに洗顔剤', '朝夜に加えて念入りに洗いたい'],
+      },
+    ];
+
+    // スコアリング: 各選択肢が [乾燥, 敏感, 脂性] に対するポイント
+    // 0番選択 → 乾燥+1、1番選択 → 混合+1（後で計算）、2番選択 → 脂性+1
+    // 敏感は Q4 の 0番を特別スコア
+
+    const SKIN_DATA = {
+      dry: {
+        name: '乾燥肌（ドライ）',
+        badge: '🧊',
+        color: 'blue',
+        desc: '水分・油分ともに少なく、乾燥・ひきつれ・小じわが起きやすいタイプ。バリア機能が低下しがちで、外部刺激に敏感になる場合もあります。',
+        morning: [
+          'ぬるま湯または低刺激洗顔料で優しく洗顔',
+          '化粧水をたっぷりつけてから乳液・クリームで蓋をする',
+          '日焼け止め（SPF30以上・保湿タイプ）で仕上げ',
+        ],
+        night: [
+          'クレンジングは肌に優しいミルク・バームタイプを選ぶ',
+          '洗顔後すぐに化粧水→美容液→ナイトクリームの順で重ねる',
+          '週1〜2回の保湿パックで集中ケア',
+        ],
+        seasonal: {
+          spring: '花粉シーズンは低刺激製品に切替え。バリア強化を優先。',
+          summer: 'エアコンによる室内乾燥に注意。ミスト化粧水を携帯。',
+          autumn: '気温低下前からリッチクリームに移行。角質ケアは控えめに。',
+          winter: '加湿器を活用。入浴後3分以内に保湿を完了させる。',
+        },
+        warnings: 'アルコール（エタノール）配合製品・収れん化粧水・ピーリング剤・界面活性剤強めの洗顔料は乾燥を悪化させる可能性があります。',
+      },
+      oily: {
+        name: '脂性肌（オイリー）',
+        badge: '✨',
+        color: 'yellow',
+        desc: '皮脂分泌が多く、テカリ・毛穴詰まり・ニキビができやすいタイプ。過剰な洗顔は逆に皮脂分泌を促すため注意が必要です。',
+        morning: [
+          '洗顔料でしっかり泡立て、皮脂を穏やかに除去',
+          '油分控えめの化粧水・ジェルタイプの乳液を薄く',
+          'ノンコメドジェニック処方の日焼け止めで仕上げ',
+        ],
+        night: [
+          'オイルクレンジングより水性・ミルクタイプを選ぶ',
+          '洗顔後は化粧水のみ or 軽いジェル乳液で保湿',
+          '週1〜2回の毛穴ケア（酵素洗顔・クレイパック）',
+        ],
+        seasonal: {
+          spring: '皮脂増加シーズン。皮脂コントロール下地を活用。',
+          summer: '汗・皮脂混合ケア。さっぱり処方に切替え。日中はあぶらとり紙を活用。',
+          autumn: '皮脂が落ち着く。保湿を少し増やして水分補給を意識。',
+          winter: '乾燥で皮脂が増えることも。洗いすぎずバランスを保つ。',
+        },
+        warnings: '鉱物油（ミネラルオイル）・ラウリル硫酸Na・コメドジェニック成分（ラノリン・ヤシ油）はニキビ・毛穴詰まりを悪化させる場合があります。',
+      },
+      combination: {
+        name: '混合肌（コンビネーション）',
+        badge: '⚖️',
+        color: 'green',
+        desc: 'Tゾーン（額・鼻・顎）は皮脂が多くテカリやすく、頬は乾燥しやすい混在タイプ。部位別のアプローチが効果的です。',
+        morning: [
+          '泡立てた洗顔料で顔全体を優しく洗い流す',
+          '化粧水は全体に。乳液はTゾーンを外して頬中心に',
+          '日焼け止めを均一に塗布',
+        ],
+        night: [
+          'クレンジングはバランスタイプのミルクまたはジェル',
+          '化粧水→Tゾーンはジェル・頬はクリームで部位別保湿',
+          '週1回ずつTゾーン毛穴ケア＋頬保湿パックを分けて行う',
+        ],
+        seasonal: {
+          spring: '部位差が広がる季節。Tゾーンと頬で製品を使い分け。',
+          summer: 'Tゾーンの皮脂管理を優先。頬の乾燥忘れずに。',
+          autumn: '全体的に保湿をやや増量。頬のリッチケアを開始。',
+          winter: '頬の乾燥を優先に切替え。Tゾーンは軽いケアを維持。',
+        },
+        warnings: '全顔に重すぎるクリームはTゾーンのニキビを招く場合があります。シリコン大量配合製品はTゾーンの毛穴を詰まらせる場合があります。',
+      },
+      sensitive: {
+        name: '敏感肌（センシティブ）',
+        badge: '🌸',
+        color: 'pink',
+        desc: 'バリア機能が低下しやすく、外部刺激（成分・温度・環境）に対して赤み・かゆみ・ヒリつきが出やすいタイプ。低刺激処方が最優先です。',
+        morning: [
+          'ぬるま湯または低刺激・無香料洗顔料で優しく洗顔',
+          '無香料・アルコールフリーの化粧水で水分補給',
+          '低刺激の日焼け止め（紫外線散乱剤タイプ）で仕上げ',
+        ],
+        night: [
+          'クレンジングはミルクまたはバームタイプで摩擦を最小化',
+          '無添加・無香料の乳液・クリームで保湿',
+          'パッチテスト推奨。新製品は必ず二の腕内側でテスト',
+        ],
+        seasonal: {
+          spring: '花粉・紫外線でバリアが乱れやすい。刺激の少ない製品に統一。',
+          summer: '日焼けで炎症を起こしやすい。SPF30以上の低刺激タイプを選択。',
+          autumn: '乾燥でバリアが崩れやすい。保湿を丁寧に重ねる。',
+          winter: '刺激的な成分は最小限に。加湿で室内環境を整える。',
+        },
+        warnings: 'アルコール・香料・着色料・防腐剤（パラベン）・ピーリング剤（AHA/BHA）・強い界面活性剤はバリアを壊すリスクがあります。特にアルコール配合製品には要注意。',
+      },
+    };
+
+    let answers = new Array(QUESTIONS.length).fill(null);
+    let currentQ = 0;
+
+    function renderQuestion() {
+      const q = QUESTIONS[currentQ];
+      const container = document.getElementById('question-container');
+      container.innerHTML = `
+        <p class="text-base font-semibold text-gray-800 mb-4">Q${currentQ + 1}. ${q.q}</p>
+        <div class="space-y-2" role="radiogroup" aria-label="${q.q}">
+          ${q.opts.map((opt, i) => `
+            <label class="flex items-start gap-3 cursor-pointer group">
+              <input type="radio" name="q${currentQ}" value="${i}"
+                class="mt-1 accent-rose-500 focus:ring-2 focus:ring-rose-400"
+                ${answers[currentQ] === i ? 'checked' : ''}
+                onchange="answers[${currentQ}]=${i}; updateNav();"
+                aria-label="${opt}" />
+              <span class="text-sm text-gray-700 group-hover:text-rose-700">${opt}</span>
+            </label>
+          `).join('')}
+        </div>
+      `;
+      const pct = ((currentQ + 1) / QUESTIONS.length) * 100;
+      document.getElementById('progress-bar').style.width = pct + '%';
+      document.getElementById('progress-text').textContent = `${currentQ + 1} / ${QUESTIONS.length}`;
+      updateNav();
+    }
+
+    function updateNav() {
+      document.getElementById('prev-btn').disabled = currentQ === 0;
+      const allAnswered = answers.slice(0, QUESTIONS.length).every(a => a !== null);
+      const isLast = currentQ === QUESTIONS.length - 1;
+      if (isLast) {
+        document.getElementById('next-btn').classList.add('hidden');
+        document.getElementById('result-btn').classList.remove('hidden');
+        document.getElementById('result-btn').disabled = answers[currentQ] === null;
+      } else {
+        document.getElementById('next-btn').classList.remove('hidden');
+        document.getElementById('result-btn').classList.add('hidden');
+        document.getElementById('next-btn').disabled = answers[currentQ] === null;
+      }
+    }
+
+    function nextQ() {
+      if (currentQ < QUESTIONS.length - 1) {
+        currentQ++;
+        renderQuestion();
+      }
+    }
+
+    function prevQ() {
+      if (currentQ > 0) {
+        currentQ--;
+        renderQuestion();
+      }
+    }
+
+    function determineSkinType() {
+      // スコア集計: 乾燥, 混合, 脂性, 敏感
+      let scores = { dry: 0, combination: 0, oily: 0, sensitive: 0 };
+      answers.forEach((ans, i) => {
+        if (ans === null) return;
+        if (i === 3) { // 敏感肌判定用の特別問
+          if (ans === 0) scores.sensitive += 2;
+          else if (ans === 1) scores.sensitive += 1;
+        } else {
+          if (ans === 0) scores.dry++;
+          else if (ans === 1) scores.combination++;
+          else if (ans === 2) scores.oily++;
+        }
+      });
+      // 最高スコアのタイプを返す
+      return Object.entries(scores).sort((a, b) => b[1] - a[1])[0][0];
+    }
+
+    function showResult() {
+      const type = determineSkinType();
+      const data = SKIN_DATA[type];
+
+      // 保存
+      const saveData = { type, answers: [...answers], savedAt: new Date().toLocaleString('ja-JP') };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
+
+      const colorMap = { blue: 'bg-blue-100 text-blue-800', yellow: 'bg-yellow-100 text-yellow-800', green: 'bg-green-100 text-green-800', pink: 'bg-pink-100 text-pink-800' };
+
+      document.getElementById('skin-type-badge').innerHTML =
+        `<span class="inline-block text-4xl mb-2">${data.badge}</span>`;
+      document.getElementById('skin-type-name').textContent = data.name;
+      document.getElementById('skin-type-name').className = `text-xl font-bold text-center mb-2`;
+      document.getElementById('skin-type-desc').textContent = data.desc;
+
+      // 季節別
+      const seasons = [
+        { key: 'spring', label: '🌸 春' },
+        { key: 'summer', label: '☀️ 夏' },
+        { key: 'autumn', label: '🍂 秋' },
+        { key: 'winter', label: '❄️ 冬' },
+      ];
+      document.getElementById('seasonal-advice').innerHTML = seasons.map(s =>
+        `<div class="bg-gray-50 rounded p-2"><strong class="text-gray-700">${s.label}</strong><br><span class="text-gray-600">${data.seasonal[s.key]}</span></div>`
+      ).join('');
+
+      // 成分注意
+      document.getElementById('ingredient-warnings').textContent = data.warnings;
+
+      // ケアステップ
+      document.getElementById('morning-steps').innerHTML = data.morning.map(s => `<li>${s}</li>`).join('');
+      document.getElementById('night-steps').innerHTML = data.night.map(s => `<li>${s}</li>`).join('');
+
+      document.getElementById('quiz-section').classList.add('hidden');
+      document.getElementById('result-section').classList.remove('hidden');
+    }
+
+    function retake() {
+      answers = new Array(QUESTIONS.length).fill(null);
+      currentQ = 0;
+      document.getElementById('quiz-section').classList.remove('hidden');
+      document.getElementById('result-section').classList.add('hidden');
+      renderQuestion();
+    }
+
+    // 初期化
+    (function init() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        try {
+          const data = JSON.parse(saved);
+          if (data.type && SKIN_DATA[data.type]) {
+            answers = data.answers || new Array(QUESTIONS.length).fill(null);
+            showResult();
+            return;
+          }
+        } catch(e) {}
+      }
+      renderQuestion();
+    })();
+  </script>
+</body>
+</html>
